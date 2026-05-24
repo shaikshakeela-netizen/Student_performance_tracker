@@ -232,58 +232,128 @@ elif choice == "📊 EDA Analysis":
 
 # -------------------- MACHINE LEARNING --------------------
 elif choice == "🤖 ML Prediction":
+
     st.subheader("Machine Learning Prediction")
 
-    target_col = st.selectbox("Select target column (what you want to predict)", df.columns)
-    X = df.drop(columns=[target_col])
-    y = df[target_col]
+    target_col = st.selectbox(
+        "Select target column (what you want to predict)",
+        df.columns
+    )
 
-    # Encode categoricals
+    X = df.drop(columns=[target_col]).copy()
+    y = df[target_col].copy()
+
+    # Store encoders
+    encoders = {}
+
+    # Encode categorical columns
     for col in X.columns:
         if X[col].dtype == 'object':
-            X[col] = LabelEncoder().fit_transform(X[col].astype(str))
+            le = LabelEncoder()
+            X[col] = le.fit_transform(X[col].astype(str))
+            encoders[col] = le
+
+    # Encode target if categorical
+    target_encoder = None
     if y.dtype == 'object':
-        y = LabelEncoder().fit_transform(y.astype(str))
+        target_encoder = LabelEncoder()
+        y = target_encoder.fit_transform(y.astype(str))
 
     # Train/Test Split
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y,
+        test_size=0.2,
+        random_state=42
+    )
 
     # Detect model type
     model_type = "Classifier" if len(np.unique(y)) < 10 else "Regressor"
 
+    # Train model
     if model_type == "Regressor":
-        model = RandomForestRegressor(n_estimators=100, random_state=42)
-        model.fit(X_train, y_train)
-        preds = model.predict(X_test)
-        score = r2_score(y_test, preds)
-        st.success(f"Trained a Regression Model — R² Score: **{score:.3f}**")
-    else:
-        model = RandomForestClassifier(n_estimators=100, random_state=42)
-        model.fit(X_train, y_train)
-        preds = model.predict(X_test)
-        score = accuracy_score(y_test, preds)
-        st.success(f"Trained a Classification Model — Accuracy: **{score*100:.2f}%**")
 
-    # Feature importance
+        model = RandomForestRegressor(
+            n_estimators=100,
+            random_state=42
+        )
+
+        model.fit(X_train, y_train)
+
+        preds = model.predict(X_test)
+
+        score = r2_score(y_test, preds)
+
+        st.success(f"Regression Model R² Score: {score:.3f}")
+
+    else:
+
+        model = RandomForestClassifier(
+            n_estimators=100,
+            random_state=42
+        )
+
+        model.fit(X_train, y_train)
+
+        preds = model.predict(X_test)
+
+        score = accuracy_score(y_test, preds)
+
+        st.success(f"Classification Accuracy: {score*100:.2f}%")
+
+    # Feature Importance
     st.write("### Feature Importance")
+
     feature_imp = pd.DataFrame({
         'Feature': X.columns,
         'Importance': model.feature_importances_
     }).sort_values(by='Importance', ascending=False)
 
-    fig3 = px.bar(feature_imp, x='Importance', y='Feature', orientation='h',
-                  title='Feature Importance', color='Importance',
-                  color_continuous_scale='blues')
+    fig3 = px.bar(
+        feature_imp,
+        x='Importance',
+        y='Feature',
+        orientation='h',
+        title='Feature Importance',
+        color='Importance',
+        color_continuous_scale='blues'
+    )
+
     st.plotly_chart(fig3, use_container_width=True)
 
-    # Try a custom prediction
+    # Custom Prediction
     st.write("### Try Custom Prediction")
-    user_input = {}
-    for col in X.columns:
-        val = st.text_input(f"{col}", value=str(X[col].iloc[0]))
-        user_input[col] = [float(val)] if col in num_cols else [int(val)]
 
-    input_df = pd.DataFrame(user_input)
+    user_input = {}
+
+    for col in X.columns:
+
+        if col in encoders:
+
+            options = encoders[col].classes_
+
+            selected = st.selectbox(f"{col}", options)
+
+            encoded_value = encoders[col].transform([selected])[0]
+
+            user_input[col] = encoded_value
+
+        else:
+
+            value = st.number_input(
+                f"{col}",
+                value=float(X[col].mean())
+            )
+
+            user_input[col] = value
+
+    input_df = pd.DataFrame([user_input])
+
     if st.button("Predict"):
+
         prediction = model.predict(input_df)[0]
-        st.success(f"Predicted Value: **{prediction}**")
+
+        # Decode target label if needed
+        if target_encoder:
+            prediction = target_encoder.inverse_transform([prediction])[0]
+
+        st.success(f"Predicted Value: {prediction}")
