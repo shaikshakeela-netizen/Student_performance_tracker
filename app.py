@@ -231,45 +231,64 @@ elif choice == "📊 EDA Analysis":
         st.pyplot(sns.pairplot(sample_df[num_cols]).fig)
 
 # -------------------- MACHINE LEARNING --------------------
+# -------------------- MACHINE LEARNING --------------------
 elif choice == "🤖 ML Prediction":
 
-    st.subheader("Machine Learning Prediction")
+    st.subheader("🤖 Machine Learning Prediction")
 
+    # Select target column
     target_col = st.selectbox(
         "Select target column (what you want to predict)",
         df.columns
     )
 
+    # Features and target
     X = df.drop(columns=[target_col]).copy()
     y = df[target_col].copy()
 
-    # Store encoders
+    # -------------------- ENCODING --------------------
     encoders = {}
 
-    # Encode categorical columns
+    # Encode all non-numeric feature columns
     for col in X.columns:
-        if X[col].dtype == 'object':
+
+        if not pd.api.types.is_numeric_dtype(X[col]):
+
             le = LabelEncoder()
+
             X[col] = le.fit_transform(X[col].astype(str))
+
             encoders[col] = le
 
-    # Encode target if categorical
+    # Encode target column if categorical
     target_encoder = None
-    if y.dtype == 'object':
+
+    if not pd.api.types.is_numeric_dtype(y):
+
         target_encoder = LabelEncoder()
+
         y = target_encoder.fit_transform(y.astype(str))
 
-    # Train/Test Split
+    # -------------------- DEBUG CHECK --------------------
+    st.write("### Encoded Data Types")
+    st.write(X.dtypes)
+
+    # -------------------- TRAIN TEST SPLIT --------------------
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y,
+        X,
+        y,
         test_size=0.2,
         random_state=42
     )
 
-    # Detect model type
-    model_type = "Classifier" if len(np.unique(y)) < 10 else "Regressor"
+    # -------------------- MODEL SELECTION --------------------
+    model_type = (
+        "Classifier"
+        if len(np.unique(y)) < 10
+        else "Regressor"
+    )
 
-    # Train model
+    # -------------------- MODEL TRAINING --------------------
     if model_type == "Regressor":
 
         model = RandomForestRegressor(
@@ -283,7 +302,9 @@ elif choice == "🤖 ML Prediction":
 
         score = r2_score(y_test, preds)
 
-        st.success(f"Regression Model R² Score: {score:.3f}")
+        st.success(
+            f"✅ Regression Model Trained Successfully\n\nR² Score: {score:.3f}"
+        )
 
     else:
 
@@ -298,45 +319,59 @@ elif choice == "🤖 ML Prediction":
 
         score = accuracy_score(y_test, preds)
 
-        st.success(f"Classification Accuracy: {score*100:.2f}%")
+        st.success(
+            f"✅ Classification Model Trained Successfully\n\nAccuracy: {score*100:.2f}%"
+        )
 
-    # Feature Importance
-    st.write("### Feature Importance")
+    # -------------------- FEATURE IMPORTANCE --------------------
+    st.write("### 📊 Feature Importance")
 
     feature_imp = pd.DataFrame({
-        'Feature': X.columns,
-        'Importance': model.feature_importances_
-    }).sort_values(by='Importance', ascending=False)
+        "Feature": X.columns,
+        "Importance": model.feature_importances_
+    })
+
+    feature_imp = feature_imp.sort_values(
+        by="Importance",
+        ascending=False
+    )
 
     fig3 = px.bar(
         feature_imp,
-        x='Importance',
-        y='Feature',
-        orientation='h',
-        title='Feature Importance',
-        color='Importance',
-        color_continuous_scale='blues'
+        x="Importance",
+        y="Feature",
+        orientation="h",
+        title="Feature Importance",
+        color="Importance",
+        color_continuous_scale="blues"
     )
 
     st.plotly_chart(fig3, use_container_width=True)
 
-    # Custom Prediction
-    st.write("### Try Custom Prediction")
+    # -------------------- CUSTOM PREDICTION --------------------
+    st.write("### 🎯 Try Custom Prediction")
 
     user_input = {}
 
     for col in X.columns:
 
+        # Categorical feature
         if col in encoders:
 
             options = encoders[col].classes_
 
-            selected = st.selectbox(f"{col}", options)
+            selected = st.selectbox(
+                f"{col}",
+                options
+            )
 
-            encoded_value = encoders[col].transform([selected])[0]
+            encoded_value = encoders[col].transform(
+                [selected]
+            )[0]
 
             user_input[col] = encoded_value
 
+        # Numerical feature
         else:
 
             value = st.number_input(
@@ -346,14 +381,19 @@ elif choice == "🤖 ML Prediction":
 
             user_input[col] = value
 
+    # Convert input into dataframe
     input_df = pd.DataFrame([user_input])
 
+    # -------------------- PREDICTION --------------------
     if st.button("Predict"):
 
         prediction = model.predict(input_df)[0]
 
-        # Decode target label if needed
-        if target_encoder:
-            prediction = target_encoder.inverse_transform([prediction])[0]
+        # Decode target prediction if categorical
+        if target_encoder is not None:
 
-        st.success(f"Predicted Value: {prediction}")
+            prediction = target_encoder.inverse_transform(
+                [int(prediction)]
+            )[0]
+
+        st.success(f"🎯 Predicted Value: {prediction}")
