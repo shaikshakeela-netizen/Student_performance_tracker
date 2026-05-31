@@ -11,6 +11,7 @@
 ### 🚀 AI-Powered Student Performance Analysis & Prediction Dashboard
 
 *A modern interactive machine learning dashboard that performs automated EDA, visualization, feature importance analysis, and predictive modeling for student datasets.*
+live Demo: https://student-8dsc.onrender.com
 
 </div>
 
